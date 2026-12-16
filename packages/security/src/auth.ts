@@ -22,7 +22,9 @@ export function signSessionToken(payload: SessionTokenPayload): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error("JWT_SECRET is not set");
   const expiresIn = process.env.JWT_EXPIRY || "8h";
-  return jwt.sign(payload, secret, { expiresIn });
+  return jwt.sign(payload, secret, {
+    expiresIn: expiresIn as jwt.SignOptions["expiresIn"],
+  });
 }
 
 export function verifySessionToken(token: string): SessionTokenPayload {

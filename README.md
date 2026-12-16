@@ -40,15 +40,15 @@ Requires Node.js 20+, and local Postgres 15+/16 with `pgvector` installed
 
 ```bash
 cp .env.example .env
-# edit .env — at minimum set SESSION_SECRET, JWT_SECRET, SEED_ADMIN_PASSWORD,
-# and ANTHROPIC_API_KEY if/when you wire up the AI agent phase.
+# edit .env — set database credentials, SESSION_SECRET, JWT_SECRET,
+# INTERNAL_JOBS_SECRET, and SEED_ADMIN_PASSWORD before starting services.
 
-npm install
+npm ci
 
 # Start Postgres, Redis, MinIO only (leave out api/worker/web from compose):
 docker compose up -d postgres redis minio
 
-npm run migrate        # applies 001_init_schema, 002_ai_role_permissions, 003_seed_reference_data
+npm run migrate        # applies all numbered migrations, including connector registration
 npm run seed:admin     # creates your first ADMIN user from SEED_ADMIN_EMAIL/SEED_ADMIN_PASSWORD
 
 npm run dev:api        # http://localhost:4000  (try GET /health)
@@ -64,6 +64,14 @@ docker compose up --build
 ```
 
 Web: http://localhost:3000 · API: http://localhost:4000 · MinIO console: http://localhost:9001
+
+## Deployment
+
+Render runs the API service; GitHub Actions triggers hourly ingestion and
+15-minute extraction jobs through authenticated internal endpoints. Configure
+Render and GitHub secrets, Supabase SSL, and health checks as described in
+[`docs/deployment.md`](docs/deployment.md). The BullMQ worker remains optional
+for deployments that provide Redis.
 
 ## Bootstrapping your first documents
 

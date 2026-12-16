@@ -1,4 +1,35 @@
-import { Pool, PoolClient, QueryResult, QueryResultRow } from "pg";
+import { Pool, PoolClient, QueryResult, QueryResultRow, type PoolConfig } from "pg";
+
+function getPoolConfig(
+  connectionString: string,
+  max: number,
+  caCertificate: string | undefined
+): PoolConfig {
+  const parsedUrl = new URL(connectionString);
+  const sslMode = parsedUrl.searchParams.get("sslmode");
+  parsedUrl.searchParams.delete("sslmode");
+  const isSupabase =
+    parsedUrl.hostname.endsWith(".supabase.co") ||
+    parsedUrl.hostname.endsWith(".pooler.supabase.com");
+  const useSsl = Boolean(caCertificate || sslMode === "require" || sslMode === "verify-ca" ||
+    sslMode === "verify-full" || isSupabase);
+
+  return {
+    connectionString: parsedUrl.toString(),
+    max,
+    connectionTimeoutMillis: 5_000,
+    idleTimeoutMillis: 10_000,
+    statement_timeout: 15_000,
+    idle_in_transaction_session_timeout: 10_000,
+    ...(useSsl
+      ? {
+          ssl: caCertificate
+            ? { ca: caCertificate, rejectUnauthorized: true }
+            : { rejectUnauthorized: !isSupabase },
+        }
+      : {}),
+  };
+}
 
 let pool: Pool | null = null;
 
@@ -10,7 +41,7 @@ export function getPool(): Pool {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set");
     }
-    pool = new Pool({ connectionString, max: 10 });
+    pool = new Pool(getPoolConfig(connectionString, 4, process.env.DATABASE_SSL_CA));
   }
   return pool;
 }
@@ -28,7 +59,7 @@ export function getAiPool(): Pool {
     if (!connectionString) {
       throw new Error("AI_DATABASE_URL is not set");
     }
-    aiPool = new Pool({ connectionString, max: 5 });
+    aiPool = new Pool(getPoolConfig(connectionString, 2, process.env.AI_DATABASE_SSL_CA));
   }
   return aiPool;
 }
@@ -61,6 +92,8 @@ export async function withTransaction<T>(
 }
 
 export async function closeAll(): Promise<void> {
-  if (pool) await pool.end();
-  if (aiPool) await aiPool.end();
+  const pools = [pool, aiPool].filter((candidate): candidate is Pool => candidate !== null);
+  pool = null;
+  aiPool = null;
+  await Promise.all(pools.map((candidate) => candidate.end()));
 }

@@ -3,6 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import crypto from "node:crypto";
+import { z } from "zod";
+import { closeAll, query } from "@corruptintel/database";
 import { attachUser } from "@corruptintel/security";
 import { errorHandler } from "./middleware/errorHandler";
 
@@ -11,10 +13,21 @@ import casesRoutes from "./routes/cases";
 import statisticsRoutes from "./routes/statistics";
 import adminRoutes from "./routes/admin";
 import researchRoutes from "./routes/research";
+import internalRoutes from "./routes/internal";
 
+const environmentSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  PORT: z.coerce.number().int().positive().max(65_535).optional(),
+  API_PORT: z.coerce.number().int().positive().max(65_535).optional(),
+  CORS_ORIGIN: z.string().optional(),
+});
+const environment = environmentSchema.parse(process.env);
 const app = express();
-const isProduction = process.env.NODE_ENV === "production";
-const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:3000")
+const isProduction = environment.NODE_ENV === "production";
+if (isProduction && !environment.CORS_ORIGIN) {
+  throw new Error("CORS_ORIGIN must be configured in production.");
+}
+const allowedOrigins = (environment.CORS_ORIGIN || "http://localhost:3000")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
@@ -58,8 +71,25 @@ const researchLimiter = rateLimit({
 });
 app.use(publicLimiter);
 
+app.get("/health/live", (_req, res) => {
+  res.status(200).json({ status: "ok", service: "corruptintel-api", time: new Date().toISOString() });
+});
 app.get("/health", (_req, res) => {
   res.status(200).json({ status: "ok", service: "corruptintel-api", time: new Date().toISOString() });
+});
+app.get("/health/ready", async (_req, res) => {
+  try {
+    await query("SELECT 1");
+    res.status(200).json({ status: "ready", service: "corruptintel-api" });
+  } catch {
+    res.status(503).json({
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: "The service is not ready.",
+        requestId: res.locals.requestId,
+      },
+    });
+  }
 });
 
 app.use("/api/v1/auth", authRoutes);
@@ -67,25 +97,31 @@ app.use("/api/v1/cases", casesRoutes);
 app.use("/api/v1/statistics", statisticsRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/research", researchLimiter, researchRoutes);
+app.use("/api/v1/internal", internalRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "The requested resource was not found." } });
 });
 app.use(errorHandler);
 
-const port = Number(process.env.API_PORT) || 4000;
+const port = environment.PORT ?? environment.API_PORT ?? 4000;
 const server = app.listen(port, () => {
   console.log(`CorruptIntel API listening on :${port}`);
 });
 
 const shutdown = (signal: string) => {
   console.log(`${signal} received; stopping API server`);
-  server.close((error) => {
+  server.close(async (error) => {
     if (error) {
       console.error("Failed to close API server cleanly:", error);
       process.exitCode = 1;
     }
-    process.exit();
+    try {
+      await closeAll();
+    } catch (closeError) {
+      console.error("Failed to close database pools cleanly:", closeError);
+      process.exitCode = 1;
+    }
   });
 };
 process.once("SIGTERM", () => shutdown("SIGTERM"));

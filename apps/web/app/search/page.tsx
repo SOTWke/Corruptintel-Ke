@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 interface CaseResult { id: string; case_code: string; title: string; current_status: string; sector: string | null; county: string | null; source_count: number; }
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL || "http://localhost:4000";
+const API = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.API_BASE_URL;
 
 export default function SearchPage() {
   const [query, setQuery] = useState("");

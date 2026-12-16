@@ -18,7 +18,7 @@ export interface EntityMatchCandidate {
  *
  * Callers combine this with role/organization/date context (matchingSignals)
  * when writing an entity_merge_candidates row — see
- * apps/worker/src/jobs/extract.ts. Nothing here writes to the database.
+ * packages/jobs/src/jobs/extract.ts. Nothing here writes to the database.
  */
 export async function findEntityMatchCandidates(
   mentionedName: string,

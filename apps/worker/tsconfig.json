@@ -4,8 +4,8 @@
     "module": "commonjs",
     "moduleResolution": "node",
     "lib": ["ES2022"],
-    "outDir": "dist",
-    "rootDir": "src",
+    "noEmit": true,
+    "rootDir": "../..",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -13,7 +13,8 @@
     "paths": {
       "@corruptintel/database": ["../../packages/database/src/index.ts"],
       "@corruptintel/shared": ["../../packages/shared/src/index.ts"],
-      "@corruptintel/ai": ["../../packages/ai/src/index.ts"]
+      "@corruptintel/ai": ["../../packages/ai/src/index.ts"],
+      "@corruptintel/jobs": ["../../packages/jobs/src/index.ts"]
     }
   },
   "include": ["src"]
