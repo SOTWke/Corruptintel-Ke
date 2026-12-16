@@ -4,25 +4,45 @@ on:
   schedule:
     - cron: "0 * * * *"
     - cron: "*/15 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
 
 jobs:
   run-ingest:
     if: github.event.schedule == '0 * * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: scheduled-ingest-${{ github.ref }}
+      cancel-in-progress: false
     steps:
-      - name: Trigger ingest
+      - name: Trigger ingestion
+        env:
+          API_URL: ${{ secrets.CORRUPTINTEL_API_URL }}
+          INTERNAL_SECRET: ${{ secrets.CORRUPTINTEL_INTERNAL_SECRET }}
         run: |
-          curl -sf -X POST "${{ secrets.CORRUPTINTEL_API_URL }}/api/v1/internal/run-ingest" \
-            -H "x-internal-secret: ${{ secrets.CORRUPTINTEL_INTERNAL_SECRET }}" \
-            -H "Content-Type: application/json"
+          set -euo pipefail
+          test -n "$API_URL"
+          test -n "$INTERNAL_SECRET"
+          curl --fail-with-body --max-time 90 --retry 2 --retry-all-errors \
+            --request POST "$API_URL/api/v1/internal/run-ingest" \
+            --header "x-internal-secret: $INTERNAL_SECRET" \
+            --header "Content-Type: application/json"
 
   run-extract:
     if: github.event.schedule == '*/15 * * * *' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: scheduled-extract-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: Trigger extraction
+        env:
+          API_URL: ${{ secrets.CORRUPTINTEL_API_URL }}
+          INTERNAL_SECRET: ${{ secrets.CORRUPTINTEL_INTERNAL_SECRET }}
         run: |
-          curl -sf -X POST "${{ secrets.CORRUPTINTEL_API_URL }}/api/v1/internal/run-extract" \
-            -H "x-internal-secret: ${{ secrets.CORRUPTINTEL_INTERNAL_SECRET }}" \
-            -H "Content-Type: application/json"
+          set -euo pipefail
+          test -n "$API_URL"
+          test -n "$INTERNAL_SECRET"
+          curl --fail-with-body --max-time 90 --retry 2 --retry-all-errors \
+            --request POST "$API_URL/api/v1/internal/run-extract" \
+            --header "x-internal-secret: $INTERNAL_SECRET" \
+            --header "Content-Type: application/json"

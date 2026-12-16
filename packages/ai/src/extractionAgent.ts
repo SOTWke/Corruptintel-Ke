@@ -71,7 +71,7 @@ ${UNTRUSTED_CONTENT_POLICY}
 
 /**
  * Runs the Extraction Agent on one chunk of normalized document text.
- * Returns the raw model proposal — callers (apps/worker/src/jobs/extract.ts)
+ * Returns the raw model proposal — callers (packages/jobs/src/jobs/extract.ts)
  * are responsible for verifying every source_span via evidenceLinker before
  * writing anything to the database, and for routing the result through
  * ai_extractions / review_queue rather than any published table directly.

@@ -5,7 +5,7 @@ import type { SourceConnector } from "./connectors/SourceConnector";
 
 export function buildDefaultConnectors(curatedDocsDir?: string): SourceConnector[] {
   return [
-    new CuratedFileConnector(curatedDocsDir || process.env.CURATED_DOCS_DIR || path.join(process.cwd(), "seed-documents"), {
+    new CuratedFileConnector(curatedDocsDir || process.env.CURATED_DOCS_DIR || path.resolve(__dirname, "../../../apps/worker/seed-documents"), {
       sourceKey: "curated_seed", sourceName: "Curated MVP Document Set", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 360,
     }),
     new RssConnector({ url: "https://www.businessdailyafrica.com/rss/bda_news_rss.xml", sourceKey: "business_daily_rss", sourceName: "Business Daily Africa", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 60 }),

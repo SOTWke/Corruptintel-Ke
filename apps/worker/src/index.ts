@@ -1,33 +1,17 @@
 import { Queue, Worker } from "bullmq";
 import IORedis from "ioredis";
-import path from "path";
-import { CuratedFileConnector } from "./connectors/CuratedFileConnector";
-import { RssConnector } from "./connectors/RssConnector";
-import { runIngestJob } from "./jobs/ingest";
-import { runExtractionJob } from "./jobs/extract";
+import { buildDefaultConnectors, runExtractionJob, runIngestJob } from "@corruptintel/jobs";
 import { closeAll } from "@corruptintel/database";
 
-const connection = new IORedis(process.env.REDIS_URL || "redis://localhost:6379", { maxRetriesPerRequest: null });
+const redisUrl = process.env.REDIS_URL || (process.env.NODE_ENV === "production" ? "" : "redis://localhost:6379");
+if (!redisUrl) throw new Error("REDIS_URL must be configured in production.");
+const connection = new IORedis(redisUrl, { maxRetriesPerRequest: null });
 const INGEST_QUEUE_NAME = "corruptintel-ingest";
 const EXTRACT_QUEUE_NAME = "corruptintel-extract";
 const ingestQueue = new Queue(INGEST_QUEUE_NAME, { connection });
 const extractQueue = new Queue(EXTRACT_QUEUE_NAME, { connection });
 
-// Only sources with a stable, public feed are enabled here. RSS items are
-// ingested as source documents and never become published cases automatically.
-const connectors = [
-  new CuratedFileConnector(process.env.CURATED_DOCS_DIR || path.join(process.cwd(), "seed-documents"), {
-    sourceKey: "curated_seed", sourceName: "Curated MVP Document Set", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 360,
-  }),
-  new RssConnector({ url: "https://www.businessdailyafrica.com/rss/bda_news_rss.xml", sourceKey: "business_daily_rss", sourceName: "Business Daily Africa", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 60 }),
-  new RssConnector({ url: "https://tikenya.org/feed/", sourceKey: "ti_kenya_rss", sourceName: "Transparency International Kenya", tier: "TIER_2_INSTITUTIONAL", countryIsoCode: "KEN", pollIntervalMinutes: 120 }),
-  new RssConnector({ url: "https://www.theelephant.info/feed/", sourceKey: "the_elephant_rss", sourceName: "The Elephant", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 120 }),
-  new RssConnector({ url: "https://www.kenyanews.go.ke/category/business-finance/feed/", sourceKey: "kenya_news_business_rss", sourceName: "Kenya News Agency — Business & Finance", tier: "TIER_2_INSTITUTIONAL", countryIsoCode: "KEN", pollIntervalMinutes: 120 }),
-  new RssConnector({ url: "https://www.occrp.org/en/rss", sourceKey: "occrp_rss", sourceName: "OCCRP", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 180 }),
-  new RssConnector({ url: "https://africauncensored.online/feed/", sourceKey: "africa_uncensored_rss", sourceName: "Africa Uncensored", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 180 }),
-  new RssConnector({ url: "https://nation.africa/kenya/rss", sourceKey: "nation_kenya_rss", sourceName: "Nation Africa — Kenya", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 120 }),
-  new RssConnector({ url: "https://www.businessdailyafrica.com/rssfeeds/539546-539546-view-asFeed-u9ygc5/index.xml", sourceKey: "business_daily_topics_rss", sourceName: "Business Daily Africa Topics", tier: "TIER_3_JOURNALISM", countryIsoCode: "KEN", pollIntervalMinutes: 120 }),
-];
+const connectors = buildDefaultConnectors();
 
 async function scheduleRecurringJobs() {
   for (const connector of connectors) {

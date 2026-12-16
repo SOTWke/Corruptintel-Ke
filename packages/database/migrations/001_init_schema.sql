@@ -8,7 +8,7 @@
 --   4. Nothing about a real person is stated without a source_id trail.
 -- ============================================================================
 
-CREATE EXTENSION IF NOT EXISTS pgvector;
+CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;      -- fuzzy name matching
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
